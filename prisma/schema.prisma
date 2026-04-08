@@ -1,0 +1,112 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  diretoria
+  coordenador
+  funcionario
+  medico
+  enfermeiro
+  tecnico
+}
+
+enum VehicleType {
+  carro
+  moto
+  van
+}
+
+enum MovementType {
+  entrada
+  saida
+}
+
+model User {
+  id             String   @id @default(cuid())
+  username       String   @unique
+  name           String
+  department     String
+  role           UserRole
+  passwordHash   String
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  auditLogs      AuditLog[]
+
+  @@index([role])
+}
+
+model Badge {
+  id             String              @id @default(cuid())
+  matricula      String              @unique
+  cpf            String              @unique
+  accessCode     String              @unique
+  ownerName      String
+  department     String
+  role           UserRole
+  isActive       Boolean             @default(true)
+  vehicles       AuthorizedVehicle[]
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  movements      ParkingMovement[]
+}
+
+model AuthorizedVehicle {
+  id           String      @id @default(cuid())
+  badgeId      String
+  badge        Badge       @relation(fields: [badgeId], references: [id], onDelete: Cascade)
+  vehicleType  VehicleType
+  model        String
+  color        String
+  plate        String      @unique
+  createdAt    DateTime    @default(now())
+
+  @@index([badgeId])
+}
+
+model ParkingSpot {
+  id           Int               @id
+  isOccupied   Boolean           @default(false)
+  vehiclePlate String?
+  updatedAt    DateTime          @updatedAt
+  movements    ParkingMovement[]
+}
+
+model ParkingMovement {
+  id             String         @id @default(cuid())
+  movementType   MovementType
+  badgeId        String
+  badge          Badge          @relation(fields: [badgeId], references: [id], onDelete: Restrict)
+  vehiclePlate   String
+  vehicleType    VehicleType
+  vehicleModel   String?
+  vehicleColor   String?
+  spotId         Int?
+  spot           ParkingSpot?   @relation(fields: [spotId], references: [id], onDelete: SetNull)
+  happenedAt     DateTime       @default(now())
+  performedBy    String?
+
+  @@index([badgeId])
+  @@index([vehiclePlate])
+  @@index([happenedAt])
+}
+
+model AuditLog {
+  id           String    @id @default(cuid())
+  actorUserId  String?
+  actorUser    User?     @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  action       String
+  entity       String
+  entityId     String?
+  details      String?
+  createdAt    DateTime  @default(now())
+
+  @@index([actorUserId])
+  @@index([createdAt])
+}

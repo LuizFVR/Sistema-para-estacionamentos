@@ -1,0 +1,37 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
+import { getRequestSession } from '@/lib/server/auth'
+import { associateVehicles } from '@/lib/server/parking'
+
+export const runtime = 'nodejs'
+
+const schema = z.object({
+  vehicles: z.array(
+    z.object({
+      vehicleType: z.enum(['carro', 'moto', 'van']),
+      model: z.string(),
+      color: z.string(),
+      plate: z.string(),
+    }),
+  ),
+})
+
+export async function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  try {
+    const session = await getRequestSession(request)
+    if (!session) return NextResponse.json({ success: false, message: 'Nao autenticado.' }, { status: 401 })
+
+    const { id } = await context.params
+    const body = await request.json()
+    const parsed = schema.safeParse(body)
+
+    if (!parsed.success) {
+      return NextResponse.json({ success: false, message: 'Payload invalido.' }, { status: 400 })
+    }
+
+    const result = await associateVehicles(id, parsed.data.vehicles)
+    return NextResponse.json(result, { status: result.success ? 200 : 400 })
+  } catch {
+    return NextResponse.json({ success: false, message: 'Falha ao associar veiculos.' }, { status: 500 })
+  }
+}

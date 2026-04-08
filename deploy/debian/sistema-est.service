@@ -1,0 +1,18 @@
+[Unit]
+Description=Sistema EST Next.js Service
+After=network.target
+
+[Service]
+Type=simple
+User=sistemaest
+Group=sistemaest
+WorkingDirectory=/opt/sistema-est
+Environment=NODE_ENV=production
+Environment=PORT=3000
+EnvironmentFile=/opt/sistema-est/.env
+ExecStart=/usr/bin/npm run start
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

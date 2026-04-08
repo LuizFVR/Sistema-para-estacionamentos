@@ -1,0 +1,60 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
+import { getRequestSession } from '@/lib/server/auth'
+import { deleteSystemUser, updateSystemUser } from '@/lib/server/system-users'
+
+export const runtime = 'nodejs'
+
+const updateSchema = z.object({
+  name: z.string().min(1).optional(),
+  department: z.string().min(1).optional(),
+  role: z.enum(['diretoria', 'coordenador', 'funcionario', 'medico', 'enfermeiro', 'tecnico']).optional(),
+  isActive: z.boolean().optional(),
+  password: z.string().optional(),
+})
+
+function deny() {
+  return NextResponse.json({ success: false, message: 'Acesso restrito a diretoria.' }, { status: 403 })
+}
+
+export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  try {
+    const session = await getRequestSession(request)
+    if (!session) return NextResponse.json({ success: false, message: 'Nao autenticado.' }, { status: 401 })
+    if (session.role !== 'diretoria') return deny()
+
+    const { id } = await context.params
+    if (id === session.sub) {
+      return NextResponse.json({ success: false, message: 'Nao e permitido editar o proprio usuario por esta tela.' }, { status: 400 })
+    }
+
+    const body = await request.json()
+    const parsed = updateSchema.safeParse(body)
+    if (!parsed.success) {
+      return NextResponse.json({ success: false, message: 'Payload invalido.' }, { status: 400 })
+    }
+
+    const result = await updateSystemUser(id, parsed.data)
+    return NextResponse.json(result, { status: result.success ? 200 : 400 })
+  } catch {
+    return NextResponse.json({ success: false, message: 'Falha ao atualizar usuario.' }, { status: 500 })
+  }
+}
+
+export async function DELETE(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  try {
+    const session = await getRequestSession(request)
+    if (!session) return NextResponse.json({ success: false, message: 'Nao autenticado.' }, { status: 401 })
+    if (session.role !== 'diretoria') return deny()
+
+    const { id } = await context.params
+    if (id === session.sub) {
+      return NextResponse.json({ success: false, message: 'Nao e permitido excluir o proprio usuario.' }, { status: 400 })
+    }
+
+    const result = await deleteSystemUser(id)
+    return NextResponse.json(result, { status: result.success ? 200 : 400 })
+  } catch {
+    return NextResponse.json({ success: false, message: 'Falha ao excluir usuario.' }, { status: 500 })
+  }
+}
