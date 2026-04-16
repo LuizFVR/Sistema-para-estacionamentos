@@ -1,6 +1,7 @@
-import type { Prisma, VehicleType } from '@prisma/client'
+import type { BadgeRole, Prisma, VehicleType } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import type { Badge, DailyOccupancyStat, ParkingSpot, Vehicle } from '@/lib/types'
+import { createAuditLog } from './audit'
 
 const TOTAL_SPOTS = 80
 
@@ -161,7 +162,7 @@ function mapBadge(raw: {
   accessCode: string
   ownerName: string
   department: string
-  role: Badge['role']
+  role: BadgeRole
   isActive: boolean
   vehicles: { id: string; vehicleType: VehicleType; model: string; color: string; plate: string }[]
 }): Badge {
@@ -349,6 +350,8 @@ export async function registerEntry(params: {
         spotId: available.id,
       },
     })
+    
+    // Log is created internally by the route handling code if there's a logged-in user
 
     return {
       success: true,
@@ -630,6 +633,38 @@ export async function associateVehicles(
     return {
       success: true,
       message: 'Veiculos associados com sucesso.',
+      badge: mapBadge({ ...updated, role: updated.role }),
+    }
+  })
+}
+
+export async function removeAssociatedVehicle(badgeId: string, vehicleId: string) {
+  return prisma.$transaction(async (tx) => {
+    const badge = await tx.badge.findUnique({ where: { id: badgeId } })
+    if (!badge) return { success: false, message: 'Cadastro nao encontrado.' }
+
+    const vehicle = await tx.authorizedVehicle.findUnique({ where: { id: vehicleId } })
+    if (!vehicle || vehicle.badgeId !== badgeId) {
+      return { success: false, message: 'Veiculo nao encontrado para este usuario.' }
+    }
+
+    const plate = normalizePlate(vehicle.plate)
+    const parked = await tx.parkingSpot.findFirst({
+      where: { isOccupied: true, vehiclePlate: plate },
+    })
+
+    if (parked) {
+      return { success: false, message: 'Nao e possivel remover. Veiculo esta estacionado.' }
+    }
+
+    await tx.authorizedVehicle.delete({ where: { id: vehicleId } })
+
+    const updated = await tx.badge.findUnique({ where: { id: badgeId }, include: { vehicles: true } })
+    if (!updated) return { success: false, message: 'Cadastro nao encontrado.' }
+
+    return {
+      success: true,
+      message: 'Veiculo removido com sucesso.',
       badge: mapBadge({ ...updated, role: updated.role }),
     }
   })

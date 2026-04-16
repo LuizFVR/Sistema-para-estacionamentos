@@ -93,8 +93,8 @@ export function useAuth() {
     return allowedRoles.includes(authState.user.role)
   }, [authState.user])
 
-  const isDiretoria = useCallback((): boolean => {
-    return hasAccess(['diretoria'])
+  const isCoordenador = useCallback((): boolean => {
+    return hasAccess(['coordenador', 'rh'])
   }, [hasAccess])
 
   return {
@@ -104,7 +104,7 @@ export function useAuth() {
     login,
     logout,
     hasAccess,
-    isDiretoria,
+    isCoordenador,
     refreshSession,
   }
 }

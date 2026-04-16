@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useParking } from '@/hooks/use-parking'
 import { useAuth } from '@/hooks/use-auth'
-import { Header } from './header'
+import { Sidebar } from './sidebar'
 import { StatsCards } from './stats-cards'
 import { BadgeReader } from './badge-reader'
 import { PlateSearch } from './plate-search'
@@ -14,10 +14,12 @@ import { VehicleRegistration } from './vehicle-registration'
 import { LoginForm } from './login-form'
 import { GeneralDashboard } from './general-dashboard'
 import { SystemUsersAdmin } from './system-users-admin'
+import { AuditLogsDashboard } from './audit-logs'
+import { VehicleHistory } from './vehicle-history'
 
 export function ParkingDashboard() {
   const [activeTab, setActiveTab] = useState('entrada')
-  const [dashboardView, setDashboardView] = useState<'diario' | 'geral'>('diario')
+  const [dashboardView, setDashboardView] = useState<'diario' | 'geral' | 'historico'>('diario')
   
   const {
     vehicles,
@@ -36,6 +38,7 @@ export function ParkingDashboard() {
     addBadge,
     updateBadge,
     associateVehicles,
+    removeAssociatedVehicle,
     deleteBadge,
     toggleBadgeStatus,
   } = useParking()
@@ -46,18 +49,18 @@ export function ParkingDashboard() {
     isLoaded: isAuthLoaded,
     login,
     logout,
-    isDiretoria,
+    isCoordenador,
   } = useAuth()
 
   const isLoaded = isParkingLoaded && isAuthLoaded
 
   useEffect(() => {
-    if (isAuthenticated && isDiretoria()) {
+    if (isAuthenticated && isCoordenador()) {
       setActiveTab('dashboard')
     } else if (isAuthenticated) {
       setActiveTab('entrada')
     }
-  }, [isAuthenticated, isDiretoria])
+  }, [isAuthenticated, isCoordenador])
 
   if (!isLoaded) {
     return (
@@ -78,45 +81,25 @@ export function ParkingDashboard() {
   const parkedVehicles = getParkedVehicles()
   const recentActivity = getRecentActivity(10)
   const busiestDays = getBusiestDays(10)
-  const userIsDiretoria = isDiretoria()
+  const userIsCoordenador = isCoordenador()
 
   return (
-    <div className="min-h-screen bg-background">
-      <Header 
+    <div className="min-h-screen bg-background flex flex-col md:flex-row">
+      <Sidebar 
         activeTab={activeTab} 
         onTabChange={setActiveTab} 
+        dashboardView={dashboardView}
+        onDashboardViewChange={setDashboardView}
         user={user}
         onLogout={logout}
-        isDiretoria={userIsDiretoria}
+        isCoordenador={userIsCoordenador}
       />
 
-      <main className="max-w-7xl mx-auto px-4 py-6">
-        {activeTab === 'dashboard' && userIsDiretoria && (
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 py-6 md:h-screen md:overflow-y-auto">
+        {activeTab === 'dashboard' && userIsCoordenador && (
           <div className="space-y-6">
             <div className="flex items-center justify-between">
-              <h2 className="text-xl font-semibold text-foreground">Dashboard</h2>
-              <div className="bg-muted p-1 rounded-lg flex gap-1">
-                <button
-                  onClick={() => setDashboardView('diario')}
-                  className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-                    dashboardView === 'diario'
-                      ? 'bg-card text-foreground shadow-sm'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  Diario
-                </button>
-                <button
-                  onClick={() => setDashboardView('geral')}
-                  className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-                    dashboardView === 'geral'
-                      ? 'bg-card text-foreground shadow-sm'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  Geral
-                </button>
-              </div>
+              <h2 className="text-xl font-semibold text-foreground">Dashboard{dashboardView === 'diario' ? ' Diário' : dashboardView === 'geral' ? ' Geral' : ' - Histórico Veicular'}</h2>
             </div>
 
             {dashboardView === 'diario' && (
@@ -134,15 +117,19 @@ export function ParkingDashboard() {
               </>
             )}
 
-            {dashboardView === 'geral' && userIsDiretoria && (
-              <GeneralDashboard data={busiestDays} />
+            {dashboardView === 'geral' && userIsCoordenador && (
+              <GeneralDashboard data={busiestDays} allVehicles={vehicles} />
+            )}
+
+            {dashboardView === 'historico' && userIsCoordenador && (
+              <VehicleHistory vehicles={vehicles} />
             )}
           </div>
         )}
 
-        {activeTab === 'dashboard' && !userIsDiretoria && (
+        {activeTab === 'dashboard' && !userIsCoordenador && (
           <div className="py-8 text-center text-muted-foreground">
-            O dashboard geral e restrito a diretoria.
+            O dashboard geral e restrito ao coordenador.
           </div>
         )}
 
@@ -178,26 +165,37 @@ export function ParkingDashboard() {
 
         {activeTab === 'vagas' && (
           <div className="py-6">
-            <ParkingMap spots={spots} vehicles={vehicles} />
+            <ParkingMap
+              spots={spots}
+              vehicles={vehicles}
+              onManualExit={async (identifier, selectedPlate) => registerExit(identifier, selectedPlate)}
+            />
           </div>
         )}
 
-        {activeTab === 'cadastros' && userIsDiretoria && (
+        {activeTab === 'cadastros' && userIsCoordenador && (
           <div className="py-6">
             <VehicleRegistration
               badges={badges}
               onAddBadge={addBadge}
               onUpdateBadge={updateBadge}
               onAssociateVehicles={associateVehicles}
+              onRemoveVehicle={removeAssociatedVehicle}
               onDeleteBadge={deleteBadge}
               onToggleStatus={toggleBadgeStatus}
             />
           </div>
         )}
 
-        {activeTab === 'usuarios-sistema' && userIsDiretoria && user && (
+        {activeTab === 'usuarios-sistema' && userIsCoordenador && user && (
           <div className="py-6">
             <SystemUsersAdmin currentUserId={user.id} />
+          </div>
+        )}
+
+        {activeTab === 'logs' && userIsCoordenador && (
+          <div className="py-6">
+            <AuditLogsDashboard />
           </div>
         )}
       </main>

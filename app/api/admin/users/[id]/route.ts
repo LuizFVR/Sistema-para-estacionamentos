@@ -8,20 +8,20 @@ export const runtime = 'nodejs'
 const updateSchema = z.object({
   name: z.string().min(1).optional(),
   department: z.string().min(1).optional(),
-  role: z.enum(['diretoria', 'coordenador', 'funcionario', 'medico', 'enfermeiro', 'tecnico']).optional(),
+  role: z.enum(['coordenador', 'porteiro', 'rh']).optional(),
   isActive: z.boolean().optional(),
   password: z.string().optional(),
 })
 
 function deny() {
-  return NextResponse.json({ success: false, message: 'Acesso restrito a diretoria.' }, { status: 403 })
+  return NextResponse.json({ success: false, message: 'Acesso restrito a cargos de lideranca (Coordenador/RH).' }, { status: 403 })
 }
 
 export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   try {
     const session = await getRequestSession(request)
     if (!session) return NextResponse.json({ success: false, message: 'Nao autenticado.' }, { status: 401 })
-    if (session.role !== 'diretoria') return deny()
+    if (session.role !== 'coordenador' && session.role !== 'rh') return deny()
 
     const { id } = await context.params
     if (id === session.sub) {
@@ -45,7 +45,7 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
   try {
     const session = await getRequestSession(request)
     if (!session) return NextResponse.json({ success: false, message: 'Nao autenticado.' }, { status: 401 })
-    if (session.role !== 'diretoria') return deny()
+    if (session.role !== 'coordenador' && session.role !== 'rh') return deny()
 
     const { id } = await context.params
     if (id === session.sub) {

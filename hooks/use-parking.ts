@@ -326,6 +326,26 @@ export function useParking() {
     [refreshState],
   )
 
+  const removeAssociatedVehicle = useCallback(
+    async (badgeId: string, vehicleId: string): Promise<OperationResponse> => {
+      try {
+        const response = await fetch(`/api/parking/badges/${badgeId}/vehicles/${vehicleId}`, {
+          method: 'DELETE',
+          credentials: 'include',
+        })
+
+        const data = await readJsonSafe<OperationResponse>(response)
+        if (!data) return { success: false, message: 'Falha ao remover veiculo.' }
+
+        if (data.success) await refreshState()
+        return data
+      } catch {
+        return { success: false, message: 'Erro de rede ao remover veiculo.' }
+      }
+    },
+    [refreshState],
+  )
+
   const deleteBadge = useCallback(
     async (id: string): Promise<{ success: boolean; message: string }> => {
       try {
@@ -384,6 +404,7 @@ export function useParking() {
     addBadge,
     updateBadge,
     associateVehicles,
+    removeAssociatedVehicle,
     deleteBadge,
     toggleBadgeStatus,
     refreshState,

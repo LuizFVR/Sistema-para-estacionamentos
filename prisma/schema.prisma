@@ -8,12 +8,20 @@ datasource db {
 }
 
 enum UserRole {
-  diretoria
   coordenador
-  funcionario
+  porteiro
+  rh
+}
+
+enum BadgeRole {
   medico
-  enfermeiro
-  tecnico
+  anestesista
+  enfermagem
+  fisioterapeuta
+  recepcao
+  equipe_limpeza
+  equipe_manutencao
+  ti
 }
 
 enum VehicleType {
@@ -49,7 +57,7 @@ model Badge {
   accessCode     String              @unique
   ownerName      String
   department     String
-  role           UserRole
+  role           BadgeRole
   isActive       Boolean             @default(true)
   vehicles       AuthorizedVehicle[]
   createdAt      DateTime            @default(now())

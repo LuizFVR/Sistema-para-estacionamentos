@@ -10,7 +10,18 @@ const updateSchema = z.object({
   cpf: z.string().optional(),
   ownerName: z.string().optional(),
   department: z.string().optional(),
-  role: z.enum(['diretoria', 'coordenador', 'funcionario', 'medico', 'enfermeiro', 'tecnico']).optional(),
+  role: z
+    .enum([
+      'medico',
+      'anestesista',
+      'enfermagem',
+      'fisioterapeuta',
+      'recepcao',
+      'equipe_limpeza',
+      'equipe_manutencao',
+      'ti',
+    ])
+    .optional(),
   isActive: z.boolean().optional(),
 })
 
@@ -18,6 +29,9 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
   try {
     const session = await getRequestSession(request)
     if (!session) return NextResponse.json({ success: false, message: 'Nao autenticado.' }, { status: 401 })
+    if (session.role !== 'coordenador' && session.role !== 'rh') {
+      return NextResponse.json({ success: false, message: 'Acesso restrito a lideranca.' }, { status: 403 })
+    }
 
     const { id } = await context.params
     const body = await request.json()
@@ -38,6 +52,9 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
   try {
     const session = await getRequestSession(request)
     if (!session) return NextResponse.json({ success: false, message: 'Nao autenticado.' }, { status: 401 })
+    if (session.role !== 'coordenador' && session.role !== 'rh') {
+      return NextResponse.json({ success: false, message: 'Acesso restrito a lideranca.' }, { status: 403 })
+    }
 
     const { id } = await context.params
     const result = await deleteBadge(id)

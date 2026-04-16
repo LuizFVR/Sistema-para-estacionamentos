@@ -8,6 +8,9 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
   try {
     const session = await getRequestSession(request)
     if (!session) return NextResponse.json({ success: false, message: 'Nao autenticado.' }, { status: 401 })
+    if (session.role !== 'coordenador' && session.role !== 'rh') {
+      return NextResponse.json({ success: false, message: 'Acesso restrito a lideranca.' }, { status: 403 })
+    }
 
     const { id } = await context.params
     const result = await toggleBadgeStatus(id)

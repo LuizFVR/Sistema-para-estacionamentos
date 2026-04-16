@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { createSessionToken, setAuthCookie } from '@/lib/server/auth'
+import { createAuditLog } from '@/lib/server/audit'
 
 export const runtime = 'nodejs'
 
@@ -21,12 +22,9 @@ function getMockAuthConfig() {
   const name = process.env.MOCK_AUTH_NAME?.trim()
   const department = process.env.MOCK_AUTH_DEPARTMENT?.trim()
   const role = process.env.MOCK_AUTH_ROLE as
-    | 'diretoria'
     | 'coordenador'
-    | 'funcionario'
-    | 'medico'
-    | 'enfermeiro'
-    | 'tecnico'
+    | 'porteiro'
+    | 'rh'
     | undefined
 
   if (!username || !password || !name || !department || !role) {
@@ -100,6 +98,14 @@ export async function POST(request: Request) {
       username: user.username,
       role: user.role,
     })
+
+    await createAuditLog(
+      user.id,
+      'LOGIN',
+      'AUTH',
+      user.id,
+      `Login efetuado pelo IP: ${request.headers.get('x-forwarded-for') || request.headers.get('host') || 'Desconhecido'}`
+    )
 
     const response = NextResponse.json({
       success: true,

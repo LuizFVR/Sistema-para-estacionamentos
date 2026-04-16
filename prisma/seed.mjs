@@ -20,7 +20,7 @@ async function main() {
     update: {
       name,
       department,
-      role: 'diretoria',
+      role: 'coordenador',
       isActive: true,
       passwordHash,
     },
@@ -28,7 +28,7 @@ async function main() {
       username,
       name,
       department,
-      role: 'diretoria',
+      role: 'coordenador',
       isActive: true,
       passwordHash,
     },

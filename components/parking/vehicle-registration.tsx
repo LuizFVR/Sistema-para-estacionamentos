@@ -43,7 +43,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
-import type { Badge, UserRole } from '@/lib/types'
+import type { Badge, BadgeRole } from '@/lib/types'
 import type { VehicleAssociationInput } from '@/hooks/use-parking'
 import { AccessBarcode } from './access-barcode'
 
@@ -60,17 +60,24 @@ interface VehicleRegistrationProps {
     message: string
     badge?: Badge
   }>
+  onRemoveVehicle: (badgeId: string, vehicleId: string) => Promise<{
+    success: boolean
+    message: string
+    badge?: Badge
+  }>
   onDeleteBadge: (id: string) => Promise<{ success: boolean; message: string }>
   onToggleStatus: (id: string) => Promise<{ success: boolean; message: string }>
 }
 
-const roleLabels: Record<UserRole, string> = {
-  diretoria: 'Diretoria',
-  coordenador: 'Coordenador',
-  funcionario: 'Funcionario',
+const roleLabels: Record<BadgeRole, string> = {
   medico: 'Medico',
-  enfermeiro: 'Enfermeiro',
-  tecnico: 'Tecnico',
+  anestesista: 'Anestesista',
+  enfermagem: 'Enfermagem',
+  fisioterapeuta: 'Fisioterapeuta',
+  recepcao: 'Recepcao',
+  equipe_limpeza: 'Equipe de Limpeza',
+  equipe_manutencao: 'Equipe de Manutencao',
+  ti: 'TI',
 }
 
 const departments = [
@@ -93,7 +100,7 @@ interface UserFormData {
   cpf: string
   ownerName: string
   department: string
-  role: UserRole
+  role: BadgeRole
   isActive: boolean
 }
 
@@ -109,7 +116,7 @@ const initialUserFormData: UserFormData = {
   cpf: '',
   ownerName: '',
   department: '',
-  role: 'funcionario',
+  role: 'medico',
   isActive: true,
 }
 
@@ -144,6 +151,7 @@ export function VehicleRegistration({
   onAddBadge,
   onUpdateBadge,
   onAssociateVehicles,
+  onRemoveVehicle,
   onDeleteBadge,
   onToggleStatus,
 }: VehicleRegistrationProps) {
@@ -257,6 +265,12 @@ export function VehicleRegistration({
 
   const handleDelete = async (id: string) => {
     const result = await onDeleteBadge(id)
+    setMessage({ type: result.success ? 'success' : 'error', text: result.message })
+    setTimeout(() => setMessage(null), 3000)
+  }
+
+  const handleRemoveVehicle = async (badgeId: string, vehicleId: string) => {
+    const result = await onRemoveVehicle(badgeId, vehicleId)
     setMessage({ type: result.success ? 'success' : 'error', text: result.message })
     setTimeout(() => setMessage(null), 3000)
   }
@@ -420,7 +434,7 @@ export function VehicleRegistration({
                     <Label htmlFor="role">Cargo</Label>
                     <Select
                       value={userFormData.role}
-                      onValueChange={(value) => setUserFormData({ ...userFormData, role: value as UserRole })}
+                      onValueChange={(value) => setUserFormData({ ...userFormData, role: value as BadgeRole })}
                     >
                       <SelectTrigger>
                         <SelectValue placeholder="Selecione" />
@@ -466,12 +480,13 @@ export function VehicleRegistration({
                           <TableHead>Tipo</TableHead>
                           <TableHead>Modelo</TableHead>
                           <TableHead>Cor</TableHead>
+                          <TableHead className="text-right">Acoes</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
                         {!selectedBadgeForVehicle || selectedBadgeForVehicle.vehicles.length === 0 ? (
                           <TableRow>
-                            <TableCell colSpan={4} className="text-center text-muted-foreground py-3">
+                            <TableCell colSpan={5} className="text-center text-muted-foreground py-3">
                               Nenhum veiculo associado.
                             </TableCell>
                           </TableRow>
@@ -482,6 +497,34 @@ export function VehicleRegistration({
                               <TableCell className="capitalize">{vehicle.vehicleType}</TableCell>
                               <TableCell>{vehicle.model}</TableCell>
                               <TableCell>{vehicle.color}</TableCell>
+                              <TableCell className="text-right">
+                                <AlertDialog>
+                                  <AlertDialogTrigger asChild>
+                                    <Button variant="ghost" size="icon" title="Remover veiculo">
+                                      <Trash2 className="w-4 h-4 text-destructive" />
+                                    </Button>
+                                  </AlertDialogTrigger>
+                                  <AlertDialogContent>
+                                    <AlertDialogHeader>
+                                      <AlertDialogTitle>Remover veiculo?</AlertDialogTitle>
+                                      <AlertDialogDescription>
+                                        Deseja remover a placa {vehicle.plate} deste usuario?
+                                      </AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter>
+                                      <AlertDialogCancel>Nao</AlertDialogCancel>
+                                      <AlertDialogAction
+                                        onClick={() => {
+                                          if (!selectedBadgeForVehicle) return
+                                          void handleRemoveVehicle(selectedBadgeForVehicle.id, vehicle.id)
+                                        }}
+                                      >
+                                        Sim
+                                      </AlertDialogAction>
+                                    </AlertDialogFooter>
+                                  </AlertDialogContent>
+                                </AlertDialog>
+                              </TableCell>
                             </TableRow>
                           ))
                         )}

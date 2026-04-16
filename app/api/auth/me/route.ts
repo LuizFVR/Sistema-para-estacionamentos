@@ -13,12 +13,9 @@ function getMockAuthProfile() {
   const name = process.env.MOCK_AUTH_NAME?.trim()
   const department = process.env.MOCK_AUTH_DEPARTMENT?.trim()
   const role = process.env.MOCK_AUTH_ROLE as
-    | 'diretoria'
     | 'coordenador'
-    | 'funcionario'
-    | 'medico'
-    | 'enfermeiro'
-    | 'tecnico'
+    | 'porteiro'
+    | 'rh'
     | undefined
 
   if (!username || !name || !department || !role) {

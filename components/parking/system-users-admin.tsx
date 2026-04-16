@@ -62,12 +62,9 @@ interface SystemUsersAdminProps {
 }
 
 const roleLabels: Record<UserRole, string> = {
-  diretoria: 'Diretoria',
   coordenador: 'Coordenador',
-  funcionario: 'Funcionario',
-  medico: 'Medico',
-  enfermeiro: 'Enfermeiro',
-  tecnico: 'Tecnico',
+  porteiro: 'Porteiro',
+  rh: 'RH',
 }
 
 interface UserFormState {
@@ -83,7 +80,7 @@ const emptyForm: UserFormState = {
   username: '',
   name: '',
   department: '',
-  role: 'funcionario',
+  role: 'porteiro',
   password: '',
   isActive: true,
 }
@@ -236,7 +233,7 @@ export function SystemUsersAdmin({ currentUserId }: SystemUsersAdminProps) {
               Administracao de Usuarios do Sistema
             </CardTitle>
             <CardDescription>
-              Tela exclusiva da diretoria para cadastrar e administrar usuarios de acesso.
+              Tela exclusiva do coordenador para cadastrar e administrar usuarios de acesso.
             </CardDescription>
           </div>
 
@@ -300,12 +297,9 @@ export function SystemUsersAdmin({ currentUserId }: SystemUsersAdminProps) {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="diretoria">Diretoria</SelectItem>
                         <SelectItem value="coordenador">Coordenador</SelectItem>
-                        <SelectItem value="funcionario">Funcionario</SelectItem>
-                        <SelectItem value="medico">Medico</SelectItem>
-                        <SelectItem value="enfermeiro">Enfermeiro</SelectItem>
-                        <SelectItem value="tecnico">Tecnico</SelectItem>
+                        <SelectItem value="rh">RH</SelectItem>
+                        <SelectItem value="porteiro">Porteiro</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -371,7 +365,7 @@ export function SystemUsersAdmin({ currentUserId }: SystemUsersAdminProps) {
                       <TableCell>{user.name}</TableCell>
                       <TableCell>
                         <span className="inline-flex items-center gap-1">
-                          {user.role === 'diretoria' && <Shield className="w-3 h-3" />}
+                          {user.role === 'coordenador' && <Shield className="w-3 h-3" />}
                           {roleLabels[user.role]}
                         </span>
                       </TableCell>

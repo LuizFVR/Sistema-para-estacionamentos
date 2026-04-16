@@ -1,4 +1,13 @@
-export type UserRole = 'diretoria' | 'coordenador' | 'funcionario' | 'medico' | 'enfermeiro' | 'tecnico'
+export type UserRole = 'coordenador' | 'porteiro' | 'rh'
+export type BadgeRole =
+  | 'medico'
+  | 'anestesista'
+  | 'enfermagem'
+  | 'fisioterapeuta'
+  | 'recepcao'
+  | 'equipe_limpeza'
+  | 'equipe_manutencao'
+  | 'ti'
 
 export interface User {
   id: string
@@ -40,7 +49,7 @@ export interface Badge {
   accessCode: string
   ownerName: string
   department: string
-  role: UserRole
+  role: BadgeRole
   isActive: boolean
   vehicles: AuthorizedVehicle[]
 }

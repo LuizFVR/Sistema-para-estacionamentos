@@ -1,20 +1,51 @@
 "use client"
 
+import { useMemo, useState } from 'react'
 import { Car } from 'lucide-react'
 import type { ParkingSpot, Vehicle } from '@/lib/types'
+import type { ParkingActionResult } from '@/hooks/use-parking'
+import { Button } from '@/components/ui/button'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog'
 
 interface ParkingMapProps {
   spots: ParkingSpot[]
   vehicles: Vehicle[]
+  onManualExit: (identifier: string, selectedPlate?: string) => Promise<ParkingActionResult>
 }
 
-export function ParkingMap({ spots, vehicles }: ParkingMapProps) {
-  const getVehicleInfo = (spotId: number): Vehicle | undefined => {
-    const spot = spots.find(s => s.id === spotId)
-    if (spot?.vehicleId) {
-      return vehicles.find(v => v.id === spot.vehicleId)
-    }
-    return undefined
+export function ParkingMap({ spots, vehicles, onManualExit }: ParkingMapProps) {
+  const [isProcessingSpot, setIsProcessingSpot] = useState<number | null>(null)
+  const [resultMessage, setResultMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+
+  const parkedBySpot = useMemo(() => {
+    const map = new Map<number, Vehicle>()
+    vehicles
+      .filter((vehicle) => vehicle.status === 'estacionado')
+      .forEach((vehicle) => {
+        map.set(vehicle.spotNumber, vehicle)
+      })
+    return map
+  }, [vehicles])
+
+  const getVehicleInfo = (spotId: number): Vehicle | undefined => parkedBySpot.get(spotId)
+
+  const handleManualExit = async (spotId: number, accessCode: string, plate: string) => {
+    setIsProcessingSpot(spotId)
+    const result = await onManualExit(accessCode, plate)
+    setResultMessage({ type: result.success ? 'success' : 'error', text: result.message })
+    setIsProcessingSpot(null)
+
+    setTimeout(() => setResultMessage(null), 3000)
   }
 
   const occupiedCount = spots.filter(s => s.isOccupied).length
@@ -22,6 +53,18 @@ export function ParkingMap({ spots, vehicles }: ParkingMapProps) {
 
   return (
     <div className="bg-card rounded-xl border border-border p-6">
+      {resultMessage && (
+        <div
+          className={`mb-4 p-3 rounded-md text-sm ${
+            resultMessage.type === 'success'
+              ? 'bg-accent/10 border border-accent/20 text-accent'
+              : 'bg-destructive/10 border border-destructive/20 text-destructive'
+          }`}
+        >
+          {resultMessage.text}
+        </div>
+      )}
+
       <div className="flex items-center justify-between mb-6">
         <div>
           <h2 className="text-xl font-semibold text-foreground">Mapa de Vagas</h2>
@@ -46,18 +89,51 @@ export function ParkingMap({ spots, vehicles }: ParkingMapProps) {
           return (
             <div
               key={spot.id}
-              className={`relative aspect-[3/4] rounded-lg border-2 flex flex-col items-center justify-center transition-colors cursor-default group ${
+              className={`relative aspect-[3/4] rounded-lg border-2 p-1 flex flex-col items-center justify-between transition-colors cursor-default group ${
                 spot.isOccupied
                   ? 'bg-destructive/10 border-destructive/30'
                   : 'bg-success/10 border-success/30 hover:bg-success/20'
               }`}
               title={vehicle ? `${vehicle.plate} - ${vehicle.ownerName}` : `Vaga ${spot.id} - Livre`}
             >
-              <span className="text-xs font-medium text-muted-foreground">
-                {spot.id}
-              </span>
+              <span className="text-xs font-medium text-muted-foreground">{spot.id}</span>
+
               {spot.isOccupied && (
-                <Car className="w-4 h-4 text-destructive mt-1" />
+                <>
+                  <Car className="w-4 h-4 text-destructive mt-1" />
+                  <span className="text-[10px] font-mono font-semibold text-destructive mt-1">
+                    {vehicle?.plate ?? 'SEM PLACA'}
+                  </span>
+
+                  {vehicle && (
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          className="h-6 px-2 text-[10px]"
+                          disabled={isProcessingSpot === spot.id}
+                        >
+                          {isProcessingSpot === spot.id ? '...' : 'Retirar'}
+                        </Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>Retirada manual</AlertDialogTitle>
+                          <AlertDialogDescription>
+                            Confirma a retirada manual do veiculo {vehicle.plate} da vaga {spot.id}?
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Nao</AlertDialogCancel>
+                          <AlertDialogAction onClick={() => void handleManualExit(spot.id, vehicle.accessCode, vehicle.plate)}>
+                            Sim
+                          </AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+                  )}
+                </>
               )}
               
               {vehicle && (
