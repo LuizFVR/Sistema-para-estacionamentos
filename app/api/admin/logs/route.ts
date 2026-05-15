@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAuditLogs } from '@/lib/server/audit'
+import { getRequestSession } from '@/lib/server/auth'
 import { z } from 'zod'
+
+export const runtime = 'nodejs'
 
 const getQuerySchema = z.object({
   page: z.coerce.number().min(1).default(1),
@@ -9,21 +12,24 @@ const getQuerySchema = z.object({
 
 export async function GET(request: NextRequest) {
   try {
-    const { searchParams } = new URL(request.url)
-    const { page, limit } = getQuerySchema.parse(Object.fromEntries(searchParams))
-
-    const result = await getAuditLogs(request, page, limit)
-    
-    return NextResponse.json(result)
-  } catch (error: any) {
-    if (error.message === 'Unauthorized') {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    const session = await getRequestSession(request)
+    if (!session) return NextResponse.json({ success: false, message: 'Nao autenticado.' }, { status: 401 })
+    if (session.role !== 'coordenador' && session.role !== 'rh') {
+      return NextResponse.json({ success: false, message: 'Acesso restrito a lideranca.' }, { status: 403 })
     }
-    
+
+    const { searchParams } = new URL(request.url)
+    const parsed = getQuerySchema.safeParse(Object.fromEntries(searchParams))
+
+    if (!parsed.success) {
+      return NextResponse.json({ success: false, message: 'Parametros invalidos.' }, { status: 400 })
+    }
+
+    const result = await getAuditLogs(session, parsed.data.page, parsed.data.limit)
+
+    return NextResponse.json(result)
+  } catch (error: unknown) {
     console.error('Falha ao buscar logs de auditoria:', error)
-    return NextResponse.json(
-      { error: 'Erro interno ao buscar logs' },
-      { status: 500 }
-    )
+    return NextResponse.json({ success: false, message: 'Erro interno ao buscar logs.' }, { status: 500 })
   }
 }

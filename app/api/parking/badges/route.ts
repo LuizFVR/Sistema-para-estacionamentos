@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { getRequestSession } from '@/lib/server/auth'
 import { addBadge } from '@/lib/server/parking'
 import { createAuditLog } from '@/lib/server/audit'
+import { isValidCpf } from '@/lib/utils'
 
 export const runtime = 'nodejs'
 
@@ -11,6 +12,7 @@ const cpfDigitsSchema = z
   .trim()
   .transform((value) => value.replace(/\D/g, ''))
   .refine((value) => value.length === 11, { message: 'CPF invalido.' })
+  .refine((value) => isValidCpf(value), { message: 'CPF invalido.' })
 
 const schema = z.object({
   matricula: z.string().trim().min(3).max(30),

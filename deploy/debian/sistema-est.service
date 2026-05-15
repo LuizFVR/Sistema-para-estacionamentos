@@ -1,6 +1,7 @@
 [Unit]
 Description=Sistema EST Next.js Service
-After=network.target
+After=network.target postgresql.service
+Requires=postgresql.service
 
 [Service]
 Type=simple
@@ -10,9 +11,11 @@ WorkingDirectory=/opt/sistema-est
 Environment=NODE_ENV=production
 Environment=PORT=3000
 EnvironmentFile=/opt/sistema-est/.env
-ExecStart=/usr/bin/npm run start
-Restart=always
+ExecStart=/usr/bin/node_modules/.bin/next start -p 3000
+Restart=on-failure
 RestartSec=5
+StartLimitIntervalSec=60
+StartLimitBurst=3
 
 [Install]
 WantedBy=multi-user.target

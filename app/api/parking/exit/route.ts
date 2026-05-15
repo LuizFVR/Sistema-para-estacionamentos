@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, message: 'Payload invalido.' }, { status: 400 })
     }
 
-    const result = await registerExit(parsed.data)
+    const result = await registerExit({ ...parsed.data, performedBy: session.sub })
 
     if (result.success && result.vehicle) {
       await createAuditLog(

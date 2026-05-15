@@ -22,7 +22,6 @@ export function GeneralDashboard({ data, allVehicles }: GeneralDashboardProps) {
   const filteredVehicles = selectedDate
     ? allVehicles.filter(v => {
         const entryDate = new Date(v.entryTime)
-        // Adjust formatting to local YYYY-MM-DD for comparison
         const y = entryDate.getFullYear()
         const m = String(entryDate.getMonth() + 1).padStart(2, '0')
         const d = String(entryDate.getDate()).padStart(2, '0')

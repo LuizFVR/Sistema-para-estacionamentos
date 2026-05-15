@@ -14,13 +14,20 @@ if [ ! -f .env ]; then
   exit 1
 fi
 
+# Protege o arquivo de variaveis de ambiente
+chmod 600 .env
+
 export NODE_ENV=production
 
-npm ci
-npm run prisma:generate
-npm run prisma:deploy
-npm run db:seed
-npm run build
+# pnpm e o gerenciador de pacotes do projeto
+if ! command -v pnpm >/dev/null 2>&1; then
+  npm install -g pnpm
+fi
+
+pnpm install --frozen-lockfile
+pnpm prisma generate
+pnpm prisma migrate deploy
+pnpm build
 
 sudo systemctl restart sistema-est
 sudo systemctl status sistema-est --no-pager

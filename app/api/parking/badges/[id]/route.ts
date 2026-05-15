@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getRequestSession } from '@/lib/server/auth'
 import { deleteBadge, updateBadge } from '@/lib/server/parking'
+import { isValidCpf } from '@/lib/utils'
 
 export const runtime = 'nodejs'
 
@@ -10,6 +11,7 @@ const cpfDigitsSchema = z
   .trim()
   .transform((value) => value.replace(/\D/g, ''))
   .refine((value) => value.length === 11, { message: 'CPF invalido.' })
+  .refine((value) => isValidCpf(value), { message: 'CPF invalido.' })
 
 const updateSchema = z.object({
   matricula: z.string().trim().min(3).max(30).optional(),

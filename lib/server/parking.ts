@@ -5,6 +5,8 @@ import { createAuditLog } from './audit'
 
 const TOTAL_SPOTS = 80
 
+let spotsInitialized = false
+
 export interface ParkingActionResult {
   success: boolean
   message: string
@@ -88,8 +90,13 @@ function formatDateLabel(dateKey: string): string {
 }
 
 async function ensureParkingSpots(tx: Prisma.TransactionClient): Promise<void> {
+  if (spotsInitialized) return
+
   const count = await tx.parkingSpot.count()
-  if (count >= TOTAL_SPOTS) return
+  if (count >= TOTAL_SPOTS) {
+    spotsInitialized = true
+    return
+  }
 
   const existing = await tx.parkingSpot.findMany({ select: { id: true } })
   const existingIds = new Set(existing.map((item) => item.id))
@@ -101,6 +108,8 @@ async function ensureParkingSpots(tx: Prisma.TransactionClient): Promise<void> {
   if (toCreate.length > 0) {
     await tx.parkingSpot.createMany({ data: toCreate })
   }
+
+  spotsInitialized = true
 }
 
 async function resolveBadgeByIdentifier(
@@ -309,6 +318,7 @@ export async function getVehicleOptions(mode: 'authorized' | 'parked', identifie
 export async function registerEntry(params: {
   identifier: string
   selectedPlate?: string
+  performedBy?: string
 }): Promise<ParkingActionResult> {
   return prisma.$transaction(async (tx) => {
     await ensureParkingSpots(tx)
@@ -368,11 +378,10 @@ export async function registerEntry(params: {
         vehicleModel: vehicle.model,
         vehicleColor: vehicle.color,
         spotId: available.id,
+        performedBy: params.performedBy,
       },
     })
     
-    // Log is created internally by the route handling code if there's a logged-in user
-
     return {
       success: true,
       message: `Entrada registrada. Vaga ${available.id}.`,
@@ -397,6 +406,7 @@ export async function registerEntry(params: {
 export async function registerExit(params: {
   identifier: string
   selectedPlate?: string
+  performedBy?: string
 }): Promise<ParkingActionResult> {
   return prisma.$transaction(async (tx) => {
     const badge = await resolveBadgeByIdentifier(tx, params.identifier)
@@ -456,6 +466,7 @@ export async function registerExit(params: {
         vehicleModel: authVehicle?.model,
         vehicleColor: authVehicle?.color,
         spotId: spot.id,
+        performedBy: params.performedBy,
       },
     })
 
@@ -732,7 +743,7 @@ export async function searchByPlate(plate: string): Promise<Vehicle[]> {
   const movements = await prisma.parkingMovement.findMany({
     where: {
       vehiclePlate: {
-        contains: normalized,
+        startsWith: normalized,
       },
     },
     orderBy: { happenedAt: 'asc' },
@@ -743,23 +754,24 @@ export async function searchByPlate(plate: string): Promise<Vehicle[]> {
   if (movements.length === 0) return []
 
   const vehicles = buildVehiclesFromMovementRows(movements)
-  return vehicles.filter((item) => normalizePlate(item.plate).includes(normalized))
+  return vehicles.filter((item) => normalizePlate(item.plate).startsWith(normalized))
 }
 
 export async function getBusiestDays(limit: number = 10): Promise<DailyOccupancyStat[]> {
-  const movements = await prisma.parkingMovement.findMany({
-    where: { movementType: 'entrada' },
-    orderBy: { happenedAt: 'desc' },
-  })
+  const rows = await prisma.$queryRaw<{ day: string; count: number }[]>`
+    SELECT
+      TO_CHAR(DATE_TRUNC('day', "happenedAt"), 'YYYY-MM-DD') AS day,
+      CAST(COUNT(*) AS int) AS count
+    FROM "ParkingMovement"
+    WHERE "movementType" = 'entrada'
+    GROUP BY DATE_TRUNC('day', "happenedAt")
+    ORDER BY count DESC, day ASC
+    LIMIT ${limit}
+  `
 
-  const byDay = new Map<string, number>()
-  movements.forEach((movement) => {
-    const key = getDateKeyFromIso(movement.happenedAt.toISOString())
-    byDay.set(key, (byDay.get(key) ?? 0) + 1)
-  })
-
-  return [...byDay.entries()]
-    .map(([dateKey, count]) => ({ dateKey, label: formatDateLabel(dateKey), count }))
-    .sort((a, b) => (b.count !== a.count ? b.count - a.count : a.dateKey.localeCompare(b.dateKey)))
-    .slice(0, limit)
+  return rows.map((row) => ({
+    dateKey: row.day,
+    label: formatDateLabel(row.day),
+    count: Number(row.count),
+  }))
 }

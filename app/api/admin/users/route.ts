@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getRequestSession } from '@/lib/server/auth'
 import { createSystemUser, listSystemUsers } from '@/lib/server/system-users'
+import { createAuditLog } from '@/lib/server/audit'
 
 export const runtime = 'nodejs'
 
@@ -44,6 +45,17 @@ export async function POST(request: NextRequest) {
     }
 
     const result = await createSystemUser(parsed.data)
+
+    if (result.success && result.user) {
+      await createAuditLog(
+        session.sub,
+        'CREATE_USER',
+        'USER',
+        result.user.id,
+        `Usuário criado: ${result.user.name} (Login: ${result.user.username})`,
+      )
+    }
+
     return NextResponse.json(result, { status: result.success ? 200 : 400 })
   } catch {
     return NextResponse.json({ success: false, message: 'Falha ao criar usuario.' }, { status: 500 })

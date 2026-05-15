@@ -122,7 +122,7 @@ export async function updateSystemUser(
   return { success: true, message: 'Usuario atualizado com sucesso.', user }
 }
 
-export async function deleteSystemUser(userId: string) {
+export async function deactivateSystemUser(userId: string) {
   const existing = await prisma.user.findUnique({ where: { id: userId } })
   if (!existing) {
     return { success: false, message: 'Usuario nao encontrado.' }

@@ -1,10 +1,11 @@
 import { prisma } from '@/lib/prisma'
-import { NextRequest } from 'next/server'
-import { getRequestSession } from './auth'
 
-export async function getAuditLogs(request: NextRequest, page = 1, limit = 50) {
-  const session = await getRequestSession(request)
-  if (!session || (session.role !== 'coordenador' && session.role !== 'rh')) {
+export async function getAuditLogs(
+  session: { sub: string; role: string },
+  page = 1,
+  limit = 50,
+) {
+  if (session.role !== 'coordenador' && session.role !== 'rh') {
     throw new Error('Unauthorized')
   }
 

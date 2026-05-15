@@ -84,7 +84,8 @@ export function AuditLogsDashboard() {
       'VEHICLE_ENTRY': 'Entrada de Veículo',
       'VEHICLE_EXIT': 'Saída de Veículo',
       'CREATE_USER': 'Criação de Usuário',
-      'UPDATE_USER': 'Atualização de Usuário'
+      'UPDATE_USER': 'Atualização de Usuário',
+      'DEACTIVATE_USER': 'Desativação de Usuário'
     }
     return map[action] || action
   }

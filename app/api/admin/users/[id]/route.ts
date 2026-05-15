@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getRequestSession } from '@/lib/server/auth'
-import { deleteSystemUser, updateSystemUser } from '@/lib/server/system-users'
+import { deactivateSystemUser, updateSystemUser } from '@/lib/server/system-users'
+import { createAuditLog } from '@/lib/server/audit'
 
 export const runtime = 'nodejs'
 
@@ -35,6 +36,17 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     }
 
     const result = await updateSystemUser(id, parsed.data)
+
+    if (result.success) {
+      await createAuditLog(
+        session.sub,
+        'UPDATE_USER',
+        'USER',
+        id,
+        `Usuário atualizado: ${result.user?.name ?? id}`,
+      )
+    }
+
     return NextResponse.json(result, { status: result.success ? 200 : 400 })
   } catch {
     return NextResponse.json({ success: false, message: 'Falha ao atualizar usuario.' }, { status: 500 })
@@ -52,7 +64,12 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
       return NextResponse.json({ success: false, message: 'Nao e permitido desativar o proprio usuario.' }, { status: 400 })
     }
 
-    const result = await deleteSystemUser(id)
+    const result = await deactivateSystemUser(id)
+
+    if (result.success) {
+      await createAuditLog(session.sub, 'DEACTIVATE_USER', 'USER', id, `Usuário desativado`)
+    }
+
     return NextResponse.json(result, { status: result.success ? 200 : 400 })
   } catch {
     return NextResponse.json({ success: false, message: 'Falha ao desativar usuario.' }, { status: 500 })
