@@ -191,6 +191,26 @@ async function buildVehiclesFromMovements(tx: Prisma.TransactionClient): Promise
     include: { badge: true },
   })
 
+  return buildVehiclesFromMovementRows(movements)
+}
+
+function buildVehiclesFromMovementRows(
+  movements: Array<{
+    id: string
+    movementType: 'entrada' | 'saida'
+    vehiclePlate: string
+    vehicleType: VehicleType
+    vehicleModel: string | null
+    vehicleColor: string | null
+    happenedAt: Date
+    spotId: number | null
+    badge: {
+      accessCode: string
+      ownerName: string
+      department: string
+    }
+  }>,
+): Vehicle[] {
   const allVehicles: Vehicle[] = []
   const openByPlate = new Map<string, Vehicle>()
 
@@ -709,8 +729,21 @@ export async function searchByPlate(plate: string): Promise<Vehicle[]> {
   const normalized = normalizePlate(plate)
   if (!normalized) return []
 
-  const state = await getParkingState()
-  return state.vehicles.filter((item) => normalizePlate(item.plate).includes(normalized))
+  const movements = await prisma.parkingMovement.findMany({
+    where: {
+      vehiclePlate: {
+        contains: normalized,
+      },
+    },
+    orderBy: { happenedAt: 'asc' },
+    include: { badge: true },
+    take: 500,
+  })
+
+  if (movements.length === 0) return []
+
+  const vehicles = buildVehiclesFromMovementRows(movements)
+  return vehicles.filter((item) => normalizePlate(item.plate).includes(normalized))
 }
 
 export async function getBusiestDays(limit: number = 10): Promise<DailyOccupancyStat[]> {

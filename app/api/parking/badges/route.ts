@@ -6,11 +6,17 @@ import { createAuditLog } from '@/lib/server/audit'
 
 export const runtime = 'nodejs'
 
+const cpfDigitsSchema = z
+  .string()
+  .trim()
+  .transform((value) => value.replace(/\D/g, ''))
+  .refine((value) => value.length === 11, { message: 'CPF invalido.' })
+
 const schema = z.object({
-  matricula: z.string().min(1),
-  cpf: z.string().min(1),
-  ownerName: z.string().min(1),
-  department: z.string().min(1),
+  matricula: z.string().trim().min(3).max(30),
+  cpf: cpfDigitsSchema,
+  ownerName: z.string().trim().min(3).max(120),
+  department: z.string().trim().min(2).max(80),
   role: z.enum([
     'medico',
     'anestesista',

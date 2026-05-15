@@ -128,6 +128,14 @@ export async function deleteSystemUser(userId: string) {
     return { success: false, message: 'Usuario nao encontrado.' }
   }
 
-  await prisma.user.delete({ where: { id: userId } })
-  return { success: true, message: 'Usuario removido com sucesso.' }
+  if (!existing.isActive) {
+    return { success: true, message: 'Usuario ja estava desativado.' }
+  }
+
+  await prisma.user.update({
+    where: { id: userId },
+    data: { isActive: false },
+  })
+
+  return { success: true, message: 'Usuario desativado com sucesso.' }
 }

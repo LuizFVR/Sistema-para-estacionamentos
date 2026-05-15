@@ -49,12 +49,12 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
 
     const { id } = await context.params
     if (id === session.sub) {
-      return NextResponse.json({ success: false, message: 'Nao e permitido excluir o proprio usuario.' }, { status: 400 })
+      return NextResponse.json({ success: false, message: 'Nao e permitido desativar o proprio usuario.' }, { status: 400 })
     }
 
     const result = await deleteSystemUser(id)
     return NextResponse.json(result, { status: result.success ? 200 : 400 })
   } catch {
-    return NextResponse.json({ success: false, message: 'Falha ao excluir usuario.' }, { status: 500 })
+    return NextResponse.json({ success: false, message: 'Falha ao desativar usuario.' }, { status: 500 })
   }
 }

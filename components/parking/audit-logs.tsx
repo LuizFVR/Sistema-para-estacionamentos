@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { format } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
 import { UserRole } from '@/lib/types'
@@ -51,16 +51,16 @@ export function AuditLogsDashboard() {
   const [total, setTotal] = useState(0)
   const { toast } = useToast()
 
-  const fetchLogs = async (currentPage = 1) => {
+  const fetchLogs = useCallback(async (currentPage = 1) => {
     try {
       setIsLoading(true)
       const res = await fetch(`/api/admin/logs?page=${currentPage}`)
       if (!res.ok) throw new Error('Falha ao carregar logs')
-      
+
       const data = await res.json()
       setLogs(data.logs)
       setTotal(data.total)
-    } catch (error) {
+    } catch {
       toast({
         title: 'Erro',
         description: 'Não foi possível carregar os logs do sistema.',
@@ -69,11 +69,11 @@ export function AuditLogsDashboard() {
     } finally {
       setIsLoading(false)
     }
-  }
+  }, [toast])
 
   useEffect(() => {
-    fetchLogs(page)
-  }, [page])
+    void fetchLogs(page)
+  }, [fetchLogs, page])
 
   const formatAction = (action: string) => {
     const map: Record<string, string> = {
@@ -111,7 +111,9 @@ export function AuditLogsDashboard() {
         <Button 
           variant="outline" 
           size="icon" 
-          onClick={() => fetchLogs(page)} 
+          onClick={() => {
+            void fetchLogs(page)
+          }} 
           disabled={isLoading}
         >
           <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />

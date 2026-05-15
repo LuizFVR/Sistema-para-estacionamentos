@@ -4,6 +4,11 @@ import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { createSessionToken, setAuthCookie } from '@/lib/server/auth'
 import { createAuditLog } from '@/lib/server/audit'
+import {
+  checkLoginRateLimit,
+  clearLoginFailures,
+  registerLoginFailure,
+} from '@/lib/server/login-rate-limit'
 
 export const runtime = 'nodejs'
 
@@ -14,6 +19,21 @@ const loginSchema = z.object({
 
 function isMockAuthEnabled(): boolean {
   return process.env.MOCK_AUTH_ENABLED === 'true'
+}
+
+function ensureMockAuthAllowed(): void {
+  if (process.env.NODE_ENV === 'production' && isMockAuthEnabled()) {
+    throw new Error('MOCK_AUTH_ENABLED cannot be true in production.')
+  }
+}
+
+function getClientIp(request: Request): string {
+  const forwardedFor = request.headers.get('x-forwarded-for')
+  if (forwardedFor) {
+    return forwardedFor.split(',')[0]?.trim() || 'unknown'
+  }
+
+  return request.headers.get('x-real-ip')?.trim() || 'unknown'
 }
 
 function getMockAuthConfig() {
@@ -36,6 +56,8 @@ function getMockAuthConfig() {
 
 export async function POST(request: Request) {
   try {
+    ensureMockAuthAllowed()
+
     const body = await request.json()
     const parsed = loginSchema.safeParse(body)
 
@@ -45,11 +67,26 @@ export async function POST(request: Request) {
 
     const username = parsed.data.username.trim().toLowerCase()
     const password = parsed.data.password
+    const clientIp = getClientIp(request)
+    const rateLimitKey = `${clientIp}:${username}`
+    const rateLimit = checkLoginRateLimit(rateLimitKey)
+
+    if (!rateLimit.allowed) {
+      const retryAfter = String(rateLimit.retryAfterSeconds ?? 60)
+      return NextResponse.json(
+        { success: false, message: 'Muitas tentativas. Tente novamente em instantes.' },
+        {
+          status: 429,
+          headers: { 'Retry-After': retryAfter },
+        },
+      )
+    }
 
     if (isMockAuthEnabled()) {
       const mock = getMockAuthConfig()
 
       if (username !== mock.username || password !== mock.password) {
+        registerLoginFailure(rateLimitKey)
         return NextResponse.json({ success: false, message: 'Usuario ou senha invalidos.' }, { status: 401 })
       }
 
@@ -73,6 +110,7 @@ export async function POST(request: Request) {
       })
 
       setAuthCookie(response, token)
+      clearLoginFailures(rateLimitKey)
       return response
     }
 
@@ -81,15 +119,18 @@ export async function POST(request: Request) {
     })
 
     if (!user) {
+      registerLoginFailure(rateLimitKey)
       return NextResponse.json({ success: false, message: 'Usuario ou senha invalidos.' }, { status: 401 })
     }
 
     const matches = await bcrypt.compare(password, user.passwordHash)
     if (!matches) {
+      registerLoginFailure(rateLimitKey)
       return NextResponse.json({ success: false, message: 'Usuario ou senha invalidos.' }, { status: 401 })
     }
 
     if (!user.isActive) {
+      registerLoginFailure(rateLimitKey)
       return NextResponse.json({ success: false, message: 'Usuario desativado.' }, { status: 403 })
     }
 
@@ -104,7 +145,7 @@ export async function POST(request: Request) {
       'LOGIN',
       'AUTH',
       user.id,
-      `Login efetuado pelo IP: ${request.headers.get('x-forwarded-for') || request.headers.get('host') || 'Desconhecido'}`
+      `Login efetuado pelo IP: ${clientIp}`
     )
 
     const response = NextResponse.json({
@@ -121,6 +162,7 @@ export async function POST(request: Request) {
     })
 
     setAuthCookie(response, token)
+    clearLoginFailures(rateLimitKey)
 
     return response
   } catch {

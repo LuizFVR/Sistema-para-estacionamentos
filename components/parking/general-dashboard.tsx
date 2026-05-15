@@ -94,7 +94,7 @@ export function GeneralDashboard({ data, allVehicles }: GeneralDashboardProps) {
                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
                 <XAxis dataKey="label" tickLine={false} axisLine={false} />
                 <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={28} />
-                <Tooltip formatter={(value: number) => [`${value} veiculos`, 'Quantidade']} />
+                <Tooltip formatter={(value) => `${value} veiculos`} />
                 <Bar dataKey="count" fill="hsl(var(--primary))" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>

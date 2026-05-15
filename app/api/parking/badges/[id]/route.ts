@@ -5,11 +5,17 @@ import { deleteBadge, updateBadge } from '@/lib/server/parking'
 
 export const runtime = 'nodejs'
 
+const cpfDigitsSchema = z
+  .string()
+  .trim()
+  .transform((value) => value.replace(/\D/g, ''))
+  .refine((value) => value.length === 11, { message: 'CPF invalido.' })
+
 const updateSchema = z.object({
-  matricula: z.string().optional(),
-  cpf: z.string().optional(),
-  ownerName: z.string().optional(),
-  department: z.string().optional(),
+  matricula: z.string().trim().min(3).max(30).optional(),
+  cpf: cpfDigitsSchema.optional(),
+  ownerName: z.string().trim().min(3).max(120).optional(),
+  department: z.string().trim().min(2).max(80).optional(),
   role: z
     .enum([
       'medico',

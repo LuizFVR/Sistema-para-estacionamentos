@@ -5,15 +5,23 @@ import { associateVehicles } from '@/lib/server/parking'
 
 export const runtime = 'nodejs'
 
+const plateSchema = z
+  .string()
+  .trim()
+  .transform((value) => value.toUpperCase())
+  .refine((value) => /^(?:[A-Z]{3}[0-9][A-Z][0-9]{2}|[A-Z]{3}-?[0-9]{4})$/.test(value), {
+    message: 'Placa invalida.',
+  })
+
 const schema = z.object({
   vehicles: z.array(
     z.object({
       vehicleType: z.enum(['carro', 'moto', 'van']),
-      model: z.string(),
-      color: z.string(),
-      plate: z.string(),
+      model: z.string().trim().min(1).max(60),
+      color: z.string().trim().min(1).max(40),
+      plate: plateSchema,
     }),
-  ),
+  ).min(1).max(5),
 })
 
 export async function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {

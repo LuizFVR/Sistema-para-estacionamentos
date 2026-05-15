@@ -8,6 +8,12 @@ function isMockAuthEnabled(): boolean {
   return process.env.MOCK_AUTH_ENABLED === 'true'
 }
 
+function ensureMockAuthAllowed(): void {
+  if (process.env.NODE_ENV === 'production' && isMockAuthEnabled()) {
+    throw new Error('MOCK_AUTH_ENABLED cannot be true in production.')
+  }
+}
+
 function getMockAuthProfile() {
   const username = process.env.MOCK_AUTH_USERNAME?.trim().toLowerCase()
   const name = process.env.MOCK_AUTH_NAME?.trim()
@@ -27,6 +33,8 @@ function getMockAuthProfile() {
 
 export async function GET(request: NextRequest) {
   try {
+    ensureMockAuthAllowed()
+
     const session = await getRequestSession(request)
     if (!session?.sub) {
       return NextResponse.json({ success: false, message: 'Nao autenticado.' }, { status: 401 })
